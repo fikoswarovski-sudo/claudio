@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Los Huevones</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#f2a516">
+<style>
+  :root{--bg:#f6f1e7;--card:#fff;--ink:#2b2118;--mut:#8a7b6a;--yema:#f2a516;--rojo:#c0392b;--verde:#2e8b57;--linea:#eadfcd;--azul:#2c6fb7}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:14px;display:flex;justify-content:center}
+  .app{width:100%;max-width:420px}
+  header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .logo{width:40px;height:40px;border-radius:50%;background:var(--yema);display:grid;place-items:center;font-size:22px}
+  header h1{font-size:18px} header p{font-size:12px;color:var(--mut)}
+  .saldo{background:var(--ink);color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
+  .saldo small{color:#d9c9b0;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  .saldo .monto{font-size:34px;font-weight:800;margin:4px 0 10px}
+  .saldo .fila{display:flex;justify-content:space-between;font-size:13px;color:#e8dcc7;padding-top:8px;border-top:1px solid #4a3c30}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tab{flex:1;text-align:center;padding:9px 0;border-radius:12px;background:#ecdfc8;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer;border:none}
+  .tab.on{background:var(--yema);color:var(--ink)}
+  .card{background:var(--card);border-radius:16px;padding:6px 14px;margin-bottom:14px}
+  .mov{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--linea)}
+  .mov:last-child{border:none}
+  .mov b{font-size:14px;display:block} .mov span{font-size:12px;color:var(--mut)}
+  .m{font-weight:700;font-size:15px;white-space:nowrap}
+  .m.debe{color:var(--rojo)} .m.pago{color:var(--verde)}
+  .chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
+  .Pendiente{background:#fdecd0;color:#b36b00} .Confirmado{background:#e2ecf8;color:var(--azul)} .Entregado{background:#e3f3e9;color:var(--verde)} .Cancelado,.Nollegó{background:#f6dcd8;color:var(--rojo)} .poco{background:#fdecd0;color:#b36b00}
+  .qty{display:flex;align-items:center;gap:8px}
+  .qty button{width:36px;height:36px;border-radius:10px;border:none;background:#ecdfc8;font-size:18px;font-weight:700;cursor:pointer}
+  .qty output{min-width:26px;text-align:center;font-weight:700}
+  .total{display:flex;justify-content:space-between;font-weight:800;font-size:17px;padding:12px 2px}
+  .btn{width:100%;padding:14px;border:none;border-radius:14px;font-weight:800;font-size:15px;cursor:pointer;background:var(--yema);color:var(--ink)}
+  .btn:disabled{opacity:.4}
+  .btn.sec{background:#ecdfc8} .btn.wa{background:#25d366;color:#fff}
+  .pie{text-align:center;font-size:11px;color:var(--mut);margin:4px 0 10px}
+  .sec-h{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:6px 2px 8px}
+  .seccion{display:none} .seccion.on{display:block}
+  .ped{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+  .ped .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .ped .lin{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+  input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--linea);font-size:16px;margin-bottom:10px;background:#fff}
+  .vacio{text-align:center;color:var(--mut);font-size:13px;padding:18px 0}
+  .fila2{display:flex;gap:8px;margin-top:8px}
+  #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;max-width:90%;text-align:center}
+  .cargando{text-align:center;padding:60px 0;color:var(--mut)}
+  a.lnk{color:var(--azul);font-size:13px}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="cargando">Cargando…</div></div>
+<div id="msg"></div>
+<script>
+var K = new URLSearchParams(location.search).get('k') || '';
+try { if (K) localStorage.setItem('k', K); else K = localStorage.getItem('k') || ''; } catch (e) {}
+var ROL = 'cliente', NOMBRE = '', primera = true;
+var LOGO = '';
+var API = 'https://script.google.com/macros/s/AKfycbzYjfNuZqkXhU7RznW50CV0WyZWDx4aX4WfudsjzB6SZgczYrjI68pou-SgXudBdDEGNg/exec';
+var D = null, carrito = {}, medioSel = 'transferencia', tabSel = 'pedir';
+function fmt(n){return '$' + Math.round(n).toLocaleString('es-AR')}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fechaCorta(s){var p=String(s).split('-');return p.length===3?p[2]+'/'+p[1]:s}
+function msg(t){var m=document.getElementById('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(function(){m.style.display='none'},2600)}
+function wa(tel,txt){var u='https://wa.me/'+(tel||'')+'?text='+encodeURIComponent(txt);window.open(u,'_blank')}
+function srv(fn,args,ok){
+  fetch(API,{method:'POST',body:JSON.stringify({fn:fn,a:args})}).then(function(r){return r.json()}).then(function(j){
+    if(!j.ok) throw new Error(j.error||'Error');
+    ok(j.r);
+  }).catch(function(e){msg(e.message||'Sin conexión, probá de nuevo');if(fn!=='datos')cargar();else document.getElementById('app').innerHTML='<div class="cargando">'+esc(e.message||'Sin conexión')+'<br><br><a class="lnk" href="#" onclick="cargar();return false">Reintentar</a></div>'});
+}
+function cargar(){srv('datos',[K],function(d){D=d;ROL=d.rol;NOMBRE=d.cliente;LOGO='logo-'+NOMBRE.toLowerCase()+'.jpg';document.title=ROL==='admin'?'Admin · Los Huevones':'Los Huevones · '+NOMBRE;if(primera){tabSel=ROL==='admin'?'apedidos':'pedir';primera=false}render()})}
+function cambiarCli(n){K=K.split('.')[0]+'.'+n;NOMBRE=n;tabSel='apedidos';document.getElementById('app').innerHTML='<div class="cargando">Cargando…</div>';cargar()}
+
+function render(){
+  var c=D.cuenta, h='';
+  if(ROL!=='admin') h+='<img onerror="this.style.display=\'none\'" src="'+LOGO+'" alt="'+esc(NOMBRE)+'" style="width:100%;max-width:220px;display:block;margin:0 auto 12px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.15)">';
+  h+='<header><div class="logo">'+(ROL==='admin'?'🚚':'🥚')+'</div><div><h1>'+(ROL==='admin'?esc(NOMBRE)+' · Admin':'Hola '+esc(NOMBRE))+'</h1><p>'+(ROL==='admin'?'Pedidos y pagos de '+esc(NOMBRE):'Tu cuenta con Los Huevones')+'</p></div></header>';
+  if(ROL==='admin'&&D.clientes&&D.clientes.length>1){h+='<select onchange="cambiarCli(this.value)" style="font-weight:700;margin-bottom:12px">'+D.clientes.map(function(c){return '<option value="'+esc(c.nombre)+'"'+(c.nombre===NOMBRE?' selected':'')+'>'+esc(c.nombre)+(c.pend?' · '+c.pend+' pendiente'+(c.pend>1?'s':''):'')+'</option>'}).join('')+'</select>'}
+  h+='<div class="saldo"><small>'+(ROL==='admin'?esc(NOMBRE)+' debe':'Debés hoy')+'</small><div class="monto">'+fmt(c.saldo)+'</div>'+
+     '<div class="fila"><span>Se llevó</span><span>'+fmt(c.llevo)+'</span></div><div class="fila" style="border:none"><span>Pagó</span><span>'+fmt(c.pago)+'</span></div></div>';
+  var tabs = ROL==='admin' ? [['apedidos','Pedidos'],['apagos','Pagos'],['mov','Cuenta']] : [['pedir','Pedir'],['pedidos','Mis pedidos'],['pagar','Pagar'],['mov','Cuenta']];
+  h+='<div class="tabs">'+tabs.map(function(t){return '<button class="tab'+(t[0]===tabSel?' on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="seccion on">'+(SECC[tabSel]())+'</div>';
+  h+='<p class="pie">Actualizado '+D.actualizado+' · <a class="lnk" href="#" onclick="cargar();return false">actualizar</a></p>';
+  document.getElementById('app').innerHTML=h;
+}
+function tab(t){tabSel=t;render()}
+
+var SECC = {
+  pedir: function(){
+    var h='<div class="card">', tot=0;
+    D.productos.forEach(function(p){
+      var pr=D.precios[p.id], st=D.stock[p.id], q=carrito[p.id]||0;
+      if(!pr) return;
+      tot+=q*pr;
+      var hay = !D.verStock ? '' : (st===null ? ' · consultar' : (st===0 ? ' · sin stock' : ' · hay '+st+' cajones'));
+      var chip = D.verStock && st!==null && st>0 && st<=5 ? ' <span class="chip poco">Queda poco</span>' : '';
+      var max = (!D.verStock || st===null) ? 999 : st;
+      h+='<div class="mov"><div><b>'+p.nombre+chip+'</b><span>'+fmt(pr)+' el cajón'+hay+'</span></div>'+
+         (max>0?'<div class="qty"><button onclick="cambia(\''+p.id+'\',-0.5)">−</button><output>'+q+'</output><button onclick="cambia(\''+p.id+'\',0.5)">+</button></div>':'')+'</div>';
+    });
+    h+='</div><div class="total"><span>Total</span><span>'+fmt(tot)+'</span></div>';
+    h+='<p class="pie">Precios de hoy. Vale el precio del día que se confirma el pedido.</p>';
+    h+='<button class="btn" '+(tot?'':'disabled')+' onclick="enviarPedido()">Enviar pedido</button>';
+    return h;
+  },
+  pedidos: function(){
+    if(!D.pedidos.length) return '<div class="vacio">Todavía no hiciste pedidos por acá</div>';
+    return D.pedidos.map(function(p){
+      return '<div class="ped"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+String(p.Estado).replace(/\s/g,'')+'">'+(p.Estado==='Pendiente'?'Pendiente de confirmación':esc(p.Estado))+'</span></div>'+
+        '<div class="lin"><span>'+esc(p.Fecha)+'</span><b>'+fmt(p.Total)+'</b></div>'+(p.Entrega?'<div class="lin"><span>Entrega</span><span>'+esc(p.Entrega)+'</span></div>':'')+'</div>';
+    }).join('');
+  },
+  pagar: function(){
+    var h='<div class="card" style="padding:14px"><p class="sec-h">Avisar un pago</p>'+
+      '<input id="p-monto" inputmode="numeric" placeholder="Monto $">'+
+      '<div class="tabs"><button class="tab'+(medioSel==='transferencia'?' on':'')+'" onclick="medio(\'transferencia\')">Transferencia</button><button class="tab'+(medioSel==='efectivo'?' on':'')+'" onclick="medio(\'efectivo\')">Efectivo</button></div>';
+    if(medioSel==='transferencia') h+='<input type="file" id="p-comp" accept="image/*,application/pdf"><p class="pie" style="text-align:left">Comprobante obligatorio. Transferí solo a Federico Gallo Prot o Camila Payes.</p>';
+    h+='<button class="btn" id="b-pago" onclick="avisarPago()">Avisar pago</button></div>';
+    if(D.pagos.length){h+='<p class="sec-h">Tus avisos</p>'+D.pagos.map(function(p){
+      return '<div class="ped"><div class="top"><b>'+fmt(p.Monto)+' · '+esc(p.Medio)+'</b><span class="chip '+String(p.Estado).replace(/\s/g,'')+'">'+(p.Estado==='Pendiente'?'Pendiente de confirmar':esc(p.Estado))+'</span></div><div class="lin"><span>'+esc(p.Fecha)+'</span></div></div>'}).join('')}
+    return h;
+  },
+  mov: function(){
+    var m=D.cuenta.movs; if(!m.length) return '<div class="vacio">Sin movimientos</div>';
+    return '<div class="card">'+m.map(function(x){return '<div class="mov"><div><b>'+esc(x.t)+'</b><span>'+fechaCorta(x.f)+(x.n?' · '+esc(x.n):'')+'</span></div><div class="m '+(x.m<0?'pago':'debe')+'">'+(x.m<0?'−'+fmt(-x.m):fmt(x.m))+'</div></div>'}).join('')+'</div>';
+  },
+  apedidos: function(){
+    var act=D.pedidos.filter(function(p){return p.Estado==='Pendiente'||p.Estado==='Confirmado'});
+    if(!act.length) return '<div class="vacio">No hay pedidos de '+esc(NOMBRE)+' pendientes</div>';
+    return act.map(function(p){
+      var h='<div class="ped"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+p.Estado+'">'+(p.Estado==='Pendiente'?'A confirmar':'Confirmado · '+esc(p.Entrega))+'</span></div>'+
+        '<div class="lin"><span>'+esc(p.Fecha)+'</span><b>'+fmt(p.Total)+'</b></div>';
+      if(p.Estado==='Pendiente'){
+        h+='<select id="d-'+p.ID+'"><option>hoy a la tarde</option><option>mañana</option><option>el lunes</option><option>el martes</option><option>el miércoles</option><option>el jueves</option><option>el viernes</option><option>el sábado</option></select>'+
+           '<div class="fila2"><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'cancelar\')">Cancelar</button><button class="btn wa" onclick="aPed(\''+p.ID+'\',\'confirmar\')">Confirmar y avisarle</button></div>';
+      } else {
+        h+='<p class="pie" style="text-align:left">Cuando se lo entregues, cargá la venta en el cargador como fiado a '+esc(NOMBRE)+'.</p><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'entregado\')">Marcar entregado</button>';
+      }
+      return h+'</div>';
+    }).join('');
+  },
+  apagos: function(){
+    var pend=D.pagos.filter(function(p){return p.Estado==='Pendiente'});
+    if(!pend.length) return '<div class="vacio">No hay pagos para confirmar</div>';
+    return pend.map(function(p){
+      return '<div class="ped"><div class="top"><b>'+fmt(p.Monto)+' · '+esc(p.Medio)+'</b><span class="chip Pendiente">A confirmar</span></div>'+
+        '<div class="lin"><span>'+esc(p.Fecha)+'</span>'+(p.Comprobante?'<a class="lnk" href="'+esc(p.Comprobante)+'" target="_blank">Ver comprobante</a>':'')+'</div>'+
+        (p.Medio==='transferencia'?'<p class="pie" style="text-align:left">Revisá que esté a nombre de Federico Gallo Prot o Camila Payes.</p>':'')+
+        '<div class="fila2"><button class="btn sec" onclick="aPag(\''+p.ID+'\',\'rechazar\')">No llegó</button><button class="btn" onclick="aPag(\''+p.ID+'\',\'confirmar\')">Confirmar pago</button></div></div>';
+    }).join('');
+  }
+};
+
+function cambia(id,d){var st=D.stock[id];var max=(!D.verStock||st===null)?999:st;carrito[id]=Math.min(max,Math.max(0,(carrito[id]||0)+d));render()}
+function enviarPedido(){
+  var items=D.productos.filter(function(p){return carrito[p.id]}).map(function(p){return {id:p.id,q:carrito[p.id]}});
+  var tot=0, det=items.map(function(i){var p=D.productos.filter(function(x){return x.id===i.id})[0];tot+=i.q*D.precios[i.id];return '• '+i.q+' caj '+p.nombre}).join('\n');
+  wa(D.telFede,'Hola Fede! Te hago un pedido:\n'+det+'\nTotal: '+fmt(tot)+'\n('+NOMBRE+', desde la app)');
+  srv('crearPedido',[K,items],function(){carrito={};tabSel='pedidos';msg('Pedido enviado');cargar()});
+}
+function medio(m){medioSel=m;render()}
+function avisarPago(){
+  var monto=parseInt((document.getElementById('p-monto').value||'').replace(/\D/g,''))||0;
+  if(!monto) return msg('Poné el monto');
+  var inp=document.getElementById('p-comp'), f=inp&&inp.files[0];
+  if(medioSel==='transferencia'&&!f) return msg('Adjuntá el comprobante');
+  wa(D.telFede,'Hola Fede! Te '+(medioSel==='transferencia'?'transferí ':'pagué en efectivo ')+fmt(monto)+(f?'. Te subí el comprobante en la app.':'.')+'\n('+NOMBRE+')');
+  document.getElementById('b-pago').disabled=true;
+  var enviar=function(arch){srv('avisarPago',[K,monto,medioSel,arch],function(){msg('Aviso enviado');tabSel='pagar';cargar()})};
+  if(!f) return enviar(null);
+  var rd=new FileReader();rd.onload=function(){enviar({data:String(rd.result).split(',')[1],tipo:f.type,nombre:f.name})};rd.readAsDataURL(f);
+}
+function aPed(id,acc){
+  var p=D.pedidos.filter(function(x){return x.ID===id})[0], ent='';
+  if(acc==='confirmar'){ent=document.getElementById('d-'+id).value;wa(D.telCliente,'Hola '+NOMBRE+'! Confirmado tu pedido ('+p.Detalle+', '+fmt(p.Total)+'). Te lo llevo '+ent+'.')}
+  srv('adminPedido',[K,id,acc,ent],function(){msg('Listo');cargar()});
+}
+function aPag(id,acc){
+  var p=D.pagos.filter(function(x){return x.ID===id})[0];
+  if(acc==='confirmar') wa(D.telCliente,'Hola '+NOMBRE+'! Recibí tu pago de '+fmt(p.Monto)+'. Gracias!');
+  else wa(D.telCliente,'Hola '+NOMBRE+'! No me figura el pago de '+fmt(p.Monto)+'. ¿Me mandás el comprobante de nuevo?');
+  srv('adminPago',[K,id,acc],function(){msg('Listo');cargar()});
+}
+if(!K){document.getElementById('app').innerHTML='<div class="cargando">Abrí la app con tu link.</div>'}else cargar();
+</script>
+</body>
+</html>
