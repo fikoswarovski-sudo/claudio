@@ -30,7 +30,7 @@
   .m{font-weight:700;font-size:15px;white-space:nowrap}
   .m.debe{color:var(--rojo)} .m.pago{color:var(--verde)}
   .chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
-  .Pendiente{background:#fdecd0;color:#b36b00} .Confirmado{background:#e2ecf8;color:var(--azul)} .Entregado{background:#e3f3e9;color:var(--verde)} .Cancelado,.Nollegó{background:#f6dcd8;color:var(--rojo)} .poco{background:#fdecd0;color:#b36b00}
+  .Pendiente{background:#f28c00;color:#fff} .Confirmado{background:var(--verde);color:#fff} .Entregado{background:#e3f3e9;color:var(--verde)} .Cancelado,.Nollegó{background:#f6dcd8;color:var(--rojo)} .poco{background:#fdecd0;color:#b36b00}
   .qty{display:flex;align-items:center;gap:8px}
   .qty button{width:36px;height:36px;border-radius:10px;border:none;background:#ecdfc8;font-size:18px;font-weight:700;cursor:pointer}
   .qty output{min-width:26px;text-align:center;font-weight:700}
@@ -41,7 +41,7 @@
   .pie{text-align:center;font-size:11px;color:var(--mut);margin:4px 0 10px}
   .sec-h{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:6px 2px 8px}
   .seccion{display:none} .seccion.on{display:block}
-  .ped{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+  .ped{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px;border-left:6px solid var(--linea)} .ped.Pendiente{background:#fff4e5;color:var(--ink);border-left-color:#f28c00} .ped.Confirmado{background:#eaf6ef;color:var(--ink);border-left-color:var(--verde)} .ped.Entregado{border-left-color:#9cc9ad} .ped.Cancelado,.ped.Nollegó{border-left-color:var(--rojo)} .btn.ok{background:var(--verde);color:#fff}
   .ped .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
   .ped .lin{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
   input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--linea);font-size:16px;margin-bottom:10px;background:#fff}
@@ -83,7 +83,7 @@ function render(){
   if(ROL==='admin'&&D.clientes&&D.clientes.length>1){h+='<select onchange="cambiarCli(this.value)" style="font-weight:700;margin-bottom:12px">'+D.clientes.map(function(c){return '<option value="'+esc(c.nombre)+'"'+(c.nombre===NOMBRE?' selected':'')+'>'+esc(c.nombre)+(c.pend?' · '+c.pend+' pendiente'+(c.pend>1?'s':''):'')+'</option>'}).join('')+'</select>'}
   h+='<div class="saldo"><small>'+(ROL==='admin'?esc(NOMBRE)+' debe':'Debés hoy')+'</small><div class="monto">'+fmt(c.saldo)+'</div>'+
      '<div class="fila"><span>Se llevó</span><span>'+fmt(c.llevo)+'</span></div><div class="fila" style="border:none"><span>Pagó</span><span>'+fmt(c.pago)+'</span></div></div>';
-  var tabs = ROL==='admin' ? [['apedidos','Pedidos'],['apagos','Pagos'],['mov','Cuenta']] : [['pedir','Pedir'],['pedidos','Mis pedidos'],['pagar','Pagar'],['mov','Cuenta']];
+  var tabs = ROL==='admin' ? [['apedidos','Pedidos'],['apagos','Pagos'],['mov','Cuenta'],['aclientes','Clientes']] : [['pedir','Pedir'],['pedidos','Mis pedidos'],['pagar','Pagar'],['mov','Cuenta']];
   h+='<div class="tabs">'+tabs.map(function(t){return '<button class="tab'+(t[0]===tabSel?' on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
   h+='<div class="seccion on">'+(SECC[tabSel]())+'</div>';
   h+='<p class="pie">Actualizado '+D.actualizado+' · <a class="lnk" href="#" onclick="cargar();return false">actualizar</a></p>';
@@ -112,7 +112,7 @@ var SECC = {
   pedidos: function(){
     if(!D.pedidos.length) return '<div class="vacio">Todavía no hiciste pedidos por acá</div>';
     return D.pedidos.map(function(p){
-      return '<div class="ped"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+String(p.Estado).replace(/\s/g,'')+'">'+(p.Estado==='Pendiente'?'Pendiente de confirmación':esc(p.Estado))+'</span></div>'+
+      return '<div class="ped '+String(p.Estado).replace(/\s/g,'')+'"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+String(p.Estado).replace(/\s/g,'')+'">'+(p.Estado==='Pendiente'?'Esperando confirmación':esc(p.Estado))+'</span></div>'+
         '<div class="lin"><span>'+esc(p.Fecha)+'</span><b>'+fmt(p.Total)+'</b></div>'+(p.Entrega?'<div class="lin"><span>Entrega</span><span>'+esc(p.Entrega)+'</span></div>':'')+'</div>';
     }).join('');
   },
@@ -134,16 +134,28 @@ var SECC = {
     var act=D.pedidos.filter(function(p){return p.Estado==='Pendiente'||p.Estado==='Confirmado'});
     if(!act.length) return '<div class="vacio">No hay pedidos de '+esc(NOMBRE)+' pendientes</div>';
     return act.map(function(p){
-      var h='<div class="ped"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+p.Estado+'">'+(p.Estado==='Pendiente'?'A confirmar':'Confirmado · '+esc(p.Entrega))+'</span></div>'+
+      var h='<div class="ped '+p.Estado+'"><div class="top"><b>'+esc(p.Detalle)+'</b><span class="chip '+p.Estado+'">'+(p.Estado==='Pendiente'?'A confirmar':'Confirmado · '+esc(p.Entrega))+'</span></div>'+
         '<div class="lin"><span>'+esc(p.Fecha)+'</span><b>'+fmt(p.Total)+'</b></div>';
       if(p.Estado==='Pendiente'){
         h+='<select id="d-'+p.ID+'"><option>hoy a la tarde</option><option>mañana</option><option>el lunes</option><option>el martes</option><option>el miércoles</option><option>el jueves</option><option>el viernes</option><option>el sábado</option></select>'+
-           '<div class="fila2"><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'cancelar\')">Cancelar</button><button class="btn wa" onclick="aPed(\''+p.ID+'\',\'confirmar\')">Confirmar y avisarle</button></div>';
+           '<p class="pie" style="text-align:left">Al confirmar se carga solo como fiado a '+esc(NOMBRE)+' y baja el stock.</p><div class="fila2"><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'cancelar\')">Cancelar</button><button class="btn ok" onclick="aPed(\''+p.ID+'\',\'confirmar\')">Confirmar</button></div>';
       } else {
-        h+='<p class="pie" style="text-align:left">Cuando se lo entregues, cargá la venta en el cargador como fiado a '+esc(NOMBRE)+'.</p><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'entregado\')">Marcar entregado</button>';
+        h+='<p class="pie" style="text-align:left">Ya está cargado como fiado. No lo cargues en el cargador.</p><div class="fila2"><button class="btn sec" onclick="if(confirm(\'¿Cancelar? Se anula la venta cargada.\'))aPed(\''+p.ID+'\',\'cancelar\')">Cancelar</button><button class="btn sec" onclick="aPed(\''+p.ID+'\',\'entregado\')">Marcar entregado</button></div>';
       }
       return h+'</div>';
     }).join('');
+  },
+  aclientes: function(){
+    var base=location.origin+location.pathname+'?k=';
+    var h='<p class="sec-h">Links de clientes</p><div class="card">'+(D.clientes||[]).map(function(c){var l=base+c.key;return '<div class="mov"><div><b>'+esc(c.nombre)+'</b><span>'+(c.stock?'ve stock':'sin stock')+(c.tel?' · '+esc(c.tel):'')+'</span></div><button class="btn sec" style="width:auto;padding:8px 12px;font-size:13px" onclick="copiar(\''+l+'\')">Copiar link</button></div>'}).join('')+'</div>';
+    h+='<p class="sec-h">Sumar cliente</p><div class="card" style="padding:14px">'+
+      '<input id="nc-nombre" placeholder="Nombre (como en el cargador)"><input id="nc-tel" inputmode="tel" placeholder="WhatsApp (ej 2323 51-8045)">'+
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px"><input type="checkbox" id="nc-stock" style="width:auto;margin:0"> Que vea el stock</label>'+
+      '<p class="pie" style="text-align:left">Productos y precio fijo por cajón (vacío = costo + margen)</p>'+
+      [['n2','N2'],['n1','N1'],['su','Súper'],['n3','N3'],['jumbo','Jumbo']].map(function(p){return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><label style="flex:1;display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="nc-p" value="'+p[0]+'" checked style="width:auto;margin:0"> '+p[1]+'</label><input id="nc-pr-'+p[0]+'" inputmode="numeric" placeholder="$ fijo" style="flex:1;margin:0"></div>'}).join('')+
+      '<input id="nc-margen" inputmode="numeric" placeholder="Margen sobre costo por cajón (default $1.000)" style="margin-top:6px">'+
+      '<button class="btn" id="b-nc" onclick="nuevoCliente()">Crear cliente</button></div>';
+    return h;
   },
   apagos: function(){
     var pend=D.pagos.filter(function(p){return p.Estado==='Pendiente'});
@@ -161,8 +173,7 @@ function cambia(id,d){var st=D.stock[id];var max=(!D.verStock||st===null)?999:st
 function enviarPedido(){
   var items=D.productos.filter(function(p){return carrito[p.id]}).map(function(p){return {id:p.id,q:carrito[p.id]}});
   var tot=0, det=items.map(function(i){var p=D.productos.filter(function(x){return x.id===i.id})[0];tot+=i.q*D.precios[i.id];return '• '+i.q+' caj '+p.nombre}).join('\n');
-  wa(D.telFede,'Hola Fede! Te hago un pedido:\n'+det+'\nTotal: '+fmt(tot)+'\n('+NOMBRE+', desde la app)');
-  srv('crearPedido',[K,items],function(){carrito={};tabSel='pedidos';msg('Pedido enviado');cargar()});
+  srv('crearPedido',[K,items],function(){carrito={};tabSel='pedidos';msg('Pedido enviado. Fede lo ve en la app');cargar()});
 }
 function medio(m){medioSel=m;render()}
 function avisarPago(){
@@ -170,24 +181,32 @@ function avisarPago(){
   if(!monto) return msg('Poné el monto');
   var inp=document.getElementById('p-comp'), f=inp&&inp.files[0];
   if(medioSel==='transferencia'&&!f) return msg('Adjuntá el comprobante');
-  wa(D.telFede,'Hola Fede! Te '+(medioSel==='transferencia'?'transferí ':'pagué en efectivo ')+fmt(monto)+(f?'. Te subí el comprobante en la app.':'.')+'\n('+NOMBRE+')');
   document.getElementById('b-pago').disabled=true;
   var enviar=function(arch){srv('avisarPago',[K,monto,medioSel,arch],function(){msg('Aviso enviado');tabSel='pagar';cargar()})};
   if(!f) return enviar(null);
   var rd=new FileReader();rd.onload=function(){enviar({data:String(rd.result).split(',')[1],tipo:f.type,nombre:f.name})};rd.readAsDataURL(f);
 }
+function copiar(t){try{navigator.clipboard.writeText(t).then(function(){msg('Link copiado')},function(){prompt('Copiá el link',t)})}catch(e){prompt('Copiá el link',t)}}
+function nuevoCliente(){
+  var v=function(id){return (document.getElementById(id).value||'').trim()};
+  var prods=[].slice.call(document.querySelectorAll('.nc-p')).filter(function(x){return x.checked}).map(function(x){return x.value});
+  var pr={};prods.forEach(function(id){var n=parseInt(v('nc-pr-'+id).replace(/\D/g,''))||0;if(n)pr[id]=n});
+  var d={nombre:v('nc-nombre'),tel:v('nc-tel'),stock:document.getElementById('nc-stock').checked,productos:prods,precios:pr,margen:parseInt(v('nc-margen').replace(/\D/g,''))||1000};
+  if(!d.nombre)return msg('Poné el nombre');
+  document.getElementById('b-nc').disabled=true;
+  srv('agregarCliente',[K,d],function(r){var l=location.origin+location.pathname+'?k='+r.key;copiar(l);msg('Cliente creado. Link copiado');cargar()});
+}
 function aPed(id,acc){
   var p=D.pedidos.filter(function(x){return x.ID===id})[0], ent='';
-  if(acc==='confirmar'){ent=document.getElementById('d-'+id).value;wa(D.telCliente,'Hola '+NOMBRE+'! Confirmado tu pedido ('+p.Detalle+', '+fmt(p.Total)+'). Te lo llevo '+ent+'.')}
+  if(acc==='confirmar'){ent=document.getElementById('d-'+id).value}
   srv('adminPedido',[K,id,acc,ent],function(){msg('Listo');cargar()});
 }
 function aPag(id,acc){
   var p=D.pagos.filter(function(x){return x.ID===id})[0];
-  if(acc==='confirmar') wa(D.telCliente,'Hola '+NOMBRE+'! Recibí tu pago de '+fmt(p.Monto)+'. Gracias!');
-  else wa(D.telCliente,'Hola '+NOMBRE+'! No me figura el pago de '+fmt(p.Monto)+'. ¿Me mandás el comprobante de nuevo?');
   srv('adminPago',[K,id,acc],function(){msg('Listo');cargar()});
 }
-if(!K){document.getElementById('app').innerHTML='<div class="cargando">Abrí la app con tu link.</div>'}else cargar();
+function pegarLink(){var v=(document.getElementById('lk').value||'').trim();var m=v.match(/[?&]k=([^&#\s]+)/);K=m?decodeURIComponent(m[1]):v;if(!K)return msg('Pegá tu link');try{localStorage.setItem('k',K)}catch(e){}history.replaceState(null,'','?k='+encodeURIComponent(K));cargar()}
+if(!K){document.getElementById('app').innerHTML='<div class="cargando">Pegá acá el link que te pasó Fede<br><br><input id="lk" placeholder="Link o clave"><button class="btn" onclick="pegarLink()">Entrar</button></div>'}else{if(!new URLSearchParams(location.search).get('k')){try{history.replaceState(null,'','?k='+encodeURIComponent(K))}catch(e){}}cargar()}
 </script>
 </body>
 </html>

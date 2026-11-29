@@ -1,7 +1,6 @@
 {
  "name": "Los Huevones",
  "short_name": "Los Huevones",
- "start_url": "./",
  "display": "standalone",
  "background_color": "#f6f1e7",
  "theme_color": "#f2a516",
@@ -16,5 +15,6 @@
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "scope": "./"
 }
