@@ -41,7 +41,7 @@
   .pie{text-align:center;font-size:11px;color:var(--mut);margin:4px 0 10px}
   .sec-h{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:6px 2px 8px}
   .seccion{display:none} .seccion.on{display:block}
-  .ped{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px;border-left:6px solid var(--linea)} .ped.Pendiente{background:#fff4e5;color:var(--ink);border-left-color:#f28c00} .ped.Confirmado{background:#eaf6ef;color:var(--ink);border-left-color:var(--verde)} .ped.Entregado{border-left-color:#9cc9ad} .ped.Cancelado,.ped.Nollegó{border-left-color:var(--rojo)} .btn.ok{background:var(--verde);color:#fff}
+  .ped{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:12px;border-left:6px solid var(--linea)} .ped.Pendiente{background:#fff4e5;color:var(--ink);border-left-color:#f28c00} .ped.Confirmado{background:#eaf6ef;color:var(--ink);border-left-color:var(--verde)} .ped.Entregado{border-left-color:#9cc9ad} .ped.Cancelado,.ped.Nollegó{border-left-color:var(--rojo)} .btn.ok{background:var(--verde);color:#fff} .aviso{background:#f28c00;color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px;font-size:14px;font-weight:700} .aviso a{color:#fff;text-decoration:underline;cursor:pointer;margin-right:10px;display:inline-block;margin-top:6px} .bdg{background:#f28c00;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:4px}
   .ped .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
   .ped .lin{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
   input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--linea);font-size:16px;margin-bottom:10px;background:#fff}
@@ -83,13 +83,41 @@ function render(){
   if(ROL==='admin'&&D.clientes&&D.clientes.length>1){h+='<select onchange="cambiarCli(this.value)" style="font-weight:700;margin-bottom:12px">'+D.clientes.map(function(c){return '<option value="'+esc(c.nombre)+'"'+(c.nombre===NOMBRE?' selected':'')+'>'+esc(c.nombre)+(c.pend?' · '+c.pend+' pendiente'+(c.pend>1?'s':''):'')+'</option>'}).join('')+'</select>'}
   h+='<div class="saldo"><small>'+(ROL==='admin'?esc(NOMBRE)+' debe':'Debés hoy')+'</small><div class="monto">'+fmt(c.saldo)+'</div>'+
      '<div class="fila"><span>Se llevó</span><span>'+fmt(c.llevo)+'</span></div><div class="fila" style="border:none"><span>Pagó</span><span>'+fmt(c.pago)+'</span></div></div>';
-  var tabs = ROL==='admin' ? [['apedidos','Pedidos'],['apagos','Pagos'],['mov','Cuenta'],['aclientes','Clientes']] : [['pedir','Pedir'],['pedidos','Mis pedidos'],['pagar','Pagar'],['mov','Cuenta']];
+  if(ROL==='admin') h+=avisoAdmin();
+  var nPed=0,nPag=0;if(ROL==='admin'){nPed=D.pedidos.filter(function(p){return p.Estado==='Pendiente'}).length;nPag=D.pagos.filter(function(p){return p.Estado==='Pendiente'}).length}
+  var bd=function(n){return n?' <span class="bdg">'+n+'</span>':''};
+  var tabs = ROL==='admin' ? [['apedidos','Pedidos'+bd(nPed)],['apagos','Pagos'+bd(nPag)],['mov','Cuenta'],['aclientes','Clientes']] : [['pedir','Pedir'],['pedidos','Mis pedidos'],['pagar','Pagar'],['mov','Cuenta']];
   h+='<div class="tabs">'+tabs.map(function(t){return '<button class="tab'+(t[0]===tabSel?' on':'')+'" onclick="tab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')+'</div>';
   h+='<div class="seccion on">'+(SECC[tabSel]())+'</div>';
   h+='<p class="pie">Actualizado '+D.actualizado+' · <a class="lnk" href="#" onclick="cargar();return false">actualizar</a></p>';
   document.getElementById('app').innerHTML=h;
 }
 function tab(t){tabSel=t;render()}
+function totPend(){return (D&&D.clientes||[]).reduce(function(a,c){return a+(c.pend||0)},0)}
+function avisoAdmin(){
+  var cs=(D.clientes||[]).filter(function(c){return c.pend});
+  try{if(navigator.setAppBadge){var t=totPend();t?navigator.setAppBadge(t):navigator.clearAppBadge()}}catch(e){}
+  document.title=(totPend()?'('+totPend()+') ':'')+'Admin · Los Huevones';
+  if(!cs.length) return '';
+  return '<div class="aviso">🔔 Tenés '+totPend()+' sin confirmar (pedidos o pagos)<br>'+cs.map(function(c){return '<a onclick="cambiarCli(\''+esc(c.nombre)+'\')">'+esc(c.nombre)+': '+c.pend+'</a>'}).join('')+'</div>';
+}
+var ultPend=null;
+function chequear(){
+  if(ROL!=='admin'||!K||document.hidden) return;
+  fetch(API,{method:'POST',body:JSON.stringify({fn:'datos',a:[K]})}).then(function(r){return r.json()}).then(function(j){
+    if(!j.ok) return;
+    var antes=totPend(), nuevo=j.r;
+    var cambio=JSON.stringify(nuevo.clientes)!==JSON.stringify(D.clientes)||JSON.stringify(nuevo.pedidos)!==JSON.stringify(D.pedidos)||JSON.stringify(nuevo.pagos)!==JSON.stringify(D.pagos);
+    if(!cambio) return;
+    D=nuevo;
+    var ahora=totPend();
+    if(ahora>antes){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}msg('🔔 Entró algo nuevo para confirmar')}
+    var ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='SELECT'))return;
+    render();
+  }).catch(function(){});
+}
+setInterval(chequear,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)chequear()});
 
 var SECC = {
   pedir: function(){
